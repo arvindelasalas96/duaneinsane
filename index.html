@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duaneinsane | DJ, Music Producer, Sound Engineer, Music Curator</title>
+<meta name="description" content="Duaneinsane is a Manila-based DJ, music producer and sound engineer. Hip-Hop, R&B and open-format sets, original edits and mixes. Book him for nightlife, private events, brand events and international dates.">
+<meta property="og:title" content="Duaneinsane">
+<meta property="og:description" content="DJ / Music Producer / Sound Engineer / Music Curator. Manila, Philippines. Bookings open.">
+<meta property="og:image" content="/media/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/media/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/media/photos/home.jpg" media="(min-width: 821px)">
+<link rel="preload" as="image" href="/media/photos/home-sm.jpg" media="(max-width: 820px)">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+
+<!-- Netlify reads this static form at deploy time. The live form posts to it from js/site.js. -->
+<form name="booking" method="POST" data-netlify="true" netlify-honeypot="company-site" hidden>
+  <input name="form-name" value="booking">
+  <input name="company-site">
+  <input name="service"><input name="night"><input name="date"><input name="city"><input name="set-length">
+  <textarea name="project"></textarea>
+  <input name="name"><input name="contact">
+</form>
+
+<div class="viewport">
+  <main class="stage" id="stage" aria-live="polite">
+
+    <div class="box" id="box">
+      <div class="drift">
+        <img class="ph on" data-k="home" alt="Duaneinsane at the decks under red neon, crowd behind him">
+        <img class="ph" data-k="live" alt="">
+        <img class="ph" data-k="mixes" alt="">
+      </div>
+      <div class="frame" id="frame" aria-hidden="true"><div class="frame-media" id="frameMedia"></div><div class="frame-fade"></div></div>
+      <div class="slash" id="slash" aria-hidden="true"></div>
+      <div class="bars" aria-hidden="true"></div>
+    </div>
+    <div class="fade" aria-hidden="true"></div>
+
+    <a class="logo" href="/" data-nav="home"><img src="/media/logo.png" alt="duaneinsane"></a>
+    <p class="role">DJ / Music Producer / Sound Engineer / Music Curator</p>
+
+    <section class="ui" id="ui"></section>
+    <aside class="sheet" id="sheet" aria-label="Offer sheet" hidden></aside>
+    <div class="foot" id="foot"></div>
+
+    <div class="np" id="np">
+      <div class="eq" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="np-text"><span class="np-label">Now playing</span><span class="np-title" id="npTitle">Music off</span><span class="np-by">Duaneinsane edit</span></div>
+      <button class="chip" id="soundBtn" type="button">Sound off</button>
+    </div>
+
+    <button class="gate" id="gate" type="button" aria-label="Enter the site">
+      <img src="/media/logo.png" alt="duaneinsane">
+      <span class="gate-role">DJ / Music Producer / Sound Engineer / Music Curator</span>
+      <span class="gate-cta">Click to enter</span>
+    </button>
+
+  </main>
+</div>
+
+<audio id="music" preload="none"></audio>
+<noscript><p style="color:#fff;padding:24px;font-family:sans-serif">Duaneinsane. DJ, music producer and sound engineer in Manila. Bookings: booking.duaneinsane@gmail.com</p></noscript>
+<script src="/js/content.js"></script>
+<script src="/js/site.js"></script>
+</body>
+</html>
