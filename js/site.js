@@ -405,7 +405,6 @@
     if (S.entered) return; S.entered = true; stage.classList.add('in'); gate.setAttribute('aria-hidden', 'true'); gate.tabIndex = -1;
     audio(); setSound(S.snd); whoosh(); slashGo(); loadPhotos(true); render();
   });
-  if (coarse) $('.gate-cta').textContent = 'Tap to enter';
   window.addEventListener('resize', fit);
   fit(); loadPhotos(false); soundBtn.textContent = S.snd ? 'Sound on' : 'Sound off'; np.classList.toggle('off', !S.snd);
   render();
