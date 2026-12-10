@@ -6,6 +6,10 @@ window.DUANE = {
     callLink: '' // cal.com link goes here when ready
   },
 
+  // The booking sheet. Offers are written to it, and booked dates and upcoming shows are read from it.
+  // Leave empty to run the site on the lists below only.
+  sheetApi: 'https://script.google.com/macros/s/AKfycbyq5fjviVQ6eyMwCy47LC0nbpZ8WuSewhc0gdO-zFhFKCvhURFwDdD1GnmeXHvByYQ0Yg/exec',
+
   // Nights that are already taken. The booking calendar strikes these out. Format: YYYY-MM-DD
   bookedDates: ['2026-12-11', '2026-12-12', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-30'],
   // First month the booking calendar shows (year, month 1-12) and how many months ahead

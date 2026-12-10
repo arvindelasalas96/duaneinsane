@@ -371,9 +371,40 @@
     if (S.sending) return; S.sending = true; S.err = ''; render();
     var data = { 'form-name': 'booking', service: b.service || '', night: b.night || '', date: b.date || '', city: b.city || '', 'set-length': b['set-length'] || '', project: b.project || '', name: b.name, contact: b.contact };
     var body = Object.keys(data).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]); }).join('&');
-    fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
-      .then(function (r) { if (!r.ok) throw new Error('send failed'); S.sending = false; S.flow = 'done'; whoosh(); render(); })
-      .catch(function () { S.sending = false; S.err = 'That did not send. Message him on WhatsApp or email ' + D.contact.email + '.'; render(); });
+    var opt = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body };
+    // Two copies: the booking sheet (main) and the Netlify form (backup). The offer counts as sent if either lands.
+    var jobs = [fetch('/', opt).then(function (r) { return r.ok; }, function () { return false; })];
+    if (D.sheetApi) jobs.push(fetch(D.sheetApi, { method: 'POST', body: new URLSearchParams(data) })
+      .then(function (r) { return r.json(); }).then(function (j) { return !!(j && j.ok); }, function () { return false; }));
+    Promise.all(jobs).then(function (ok) {
+      S.sending = false;
+      if (ok.indexOf(true) >= 0) { S.flow = 'done'; whoosh(); }
+      else S.err = 'That did not send. Message him on WhatsApp or email ' + D.contact.email + '.';
+      render();
+    });
+  }
+
+  /* ---------- live dates from the booking sheet ---------- */
+  function syncSheet() {
+    if (!D.sheetApi) return;
+    fetch(D.sheetApi).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) return;
+      if (Array.isArray(j.booked)) D.bookedDates = j.booked;
+      if (Array.isArray(j.upcoming)) {
+        // Back to back nights at the same venue show as one line: "Dec 23 to 26"
+        var out = [];
+        j.upcoming.forEach(function (u) {
+          var p = out[out.length - 1], day = 864e5;
+          if (p && p.where === u.where && (new Date(u.date) - new Date(p.last)) === day) { p.last = u.date; p.when = p.first + ' to ' + (u.when.slice(0, 3) === p.first.slice(0, 3) ? u.when.slice(4) : u.when); }
+          else out.push({ when: u.when, first: u.when, last: u.date, where: u.where });
+        });
+        D.upcoming = out;
+      }
+      if (S.entered && !S.sending && (S.view === 'dates' || S.view === 'book')) {
+        var a = document.activeElement, t = a && (a.tagName || '').toLowerCase();
+        if (t !== 'input' && t !== 'textarea') render();
+      }
+    }).catch(function () {});
   }
 
   /* ---------- routing ---------- */
@@ -407,5 +438,5 @@
   });
   window.addEventListener('resize', fit);
   fit(); loadPhotos(false); soundBtn.textContent = S.snd ? 'Sound on' : 'Sound off'; np.classList.toggle('off', !S.snd);
-  render();
+  render(); syncSheet();
 })();
