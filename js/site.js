@@ -111,17 +111,34 @@
   /* ---------- photo and frame layers ---------- */
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function slashGo() { if (!reduce) restart(slash, 'go'); }
-  // Each page's photo arrives its own way
-  var ANIM = { home: 'wipe', live: 'wipe', mixes: 'wipe-r', dates: 'streak', with: 'split', story: 'expose' };
+  // Orbit swing: the room turns as if the camera walks around the booth. Each page turns its own way.
+  var ORBIT = { live: [0, 1, 0, 62], mixes: [0, 1, 0, -62], dates: [0.28, 1, 0, 58], with: [1, 0, 0, -52], story: [1, 0, 0, 52] };
+  var orbiting = null, lastOrbit = [0, 1, 0, 62];
   function show(k) {
     if (k === S.photo) return;
+    var from = null, to = null;
     document.querySelectorAll('.ph').forEach(function (im) {
       var key = im.getAttribute('data-k');
-      im.classList.remove('prev', 'on', 'wipe', 'wipe-r', 'streak', 'split', 'expose');
-      if (key === S.photo) im.classList.add('prev');
-      if (key === k) { if (!im.getAttribute('src')) im.src = photoSrc(k); im.classList.add('on'); restart(im, ANIM[k] || 'wipe'); }
+      im.classList.remove('prev', 'on');
+      if (key === S.photo) { im.classList.add('prev'); from = im; }
+      if (key === k) { if (!im.getAttribute('src')) im.src = photoSrc(k); im.classList.add('on'); to = im; }
     });
-    S.photo = k; slashGo(); whoosh();
+    S.photo = k; whoosh();
+    if (orbiting) { orbiting.forEach(function (a) { try { a.cancel(); } catch (e) {} }); orbiting = null; }
+    if (reduce || !from || !to || !to.animate) return;
+    // Going back to the booth plays the last move in reverse
+    var o = ORBIT[k], v = o ? o : [lastOrbit[0], lastOrbit[1], lastOrbit[2], -lastOrbit[3]]; if (o) lastOrbit = o;
+    var rot = function (deg) { return 'perspective(1400px) rotate3d(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + deg + 'deg) translateZ(' + (deg ? -260 : 0) + 'px) scale(' + (deg ? 1.25 : 1) + ')'; };
+    var A = from.animate([
+      { transform: rot(0), filter: 'blur(0) brightness(1)', opacity: 1 },
+      { transform: rot(-v[3]), filter: 'blur(10px) brightness(.5)', opacity: 0 }
+    ], { duration: 380, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    var B = to.animate([
+      { transform: rot(v[3]), filter: 'blur(10px) brightness(.5)', opacity: 0 },
+      { transform: rot(0), filter: 'blur(0) brightness(1)', opacity: 1 }
+    ], { duration: 560, delay: 200, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+    orbiting = [A, B];
+    B.onfinish = function () { try { A.cancel(); } catch (e) {} if (orbiting && orbiting[1] === B) orbiting = null; };
   }
   var frameKey = '';
   function frameShow(geo, key, node) {

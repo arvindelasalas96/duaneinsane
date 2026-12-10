@@ -14,6 +14,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .box{position:absolute;top:0;left:112px;width:1216px;height:810px;overflow:hidden;animation:glitch 7.3s linear infinite}
 .drift{position:absolute;inset:0;animation:drift 24s ease-in-out infinite alternate}
 .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;z-index:0}
+.ph{will-change:transform,opacity;backface-visibility:hidden}
 .ph.prev{opacity:1;z-index:1}
 .ph.on{opacity:1;z-index:2}
 .ph.wipe,.frame.wipe{animation:wipe 460ms cubic-bezier(.2,.8,.2,1) both}
