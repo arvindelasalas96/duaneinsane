@@ -5,7 +5,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var stage = $('#stage'), ui = $('#ui'), foot = $('#foot'), sheet = $('#sheet');
   var frame = $('#frame'), fm = $('#frameMedia'), slash = $('#slash'), music = $('#music');
-  var np = $('#np'), npTitle = $('#npTitle'), soundBtn = $('#soundBtn'), gate = $('#gate');
+  var dock = $('#dock'), np = $('#np'), npTitle = $('#npTitle'), soundBtn = $('#soundBtn'), gate = $('#gate');
   var coarse = window.matchMedia('(hover: none)').matches;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -23,12 +23,15 @@
 
   /* ---------- layout ---------- */
   function isM() { return window.innerWidth <= 820 || (window.innerHeight > window.innerWidth && window.innerWidth <= 1024); }
+  var wasM = null;
   function fit() {
     var m = isM();
     document.body.classList.toggle('m', m);
+    if (wasM !== null && wasM !== m && S.entered) { wasM = m; render(); }
+    wasM = m;
     stage.style.transform = m ? '' : 'scale(' + Math.min(window.innerWidth / 1440, window.innerHeight / 810) + ')';
   }
-  function photoSrc(k) { return '/media/photos/' + k + (isM() ? '-sm' : '') + '.jpg'; }
+  function photoSrc(k) { return '/media/photos/' + k + (isM() ? '-m' : '') + '.jpg'; }
   function loadPhotos(all) {
     document.querySelectorAll('.ph').forEach(function (im) {
       var k = im.getAttribute('data-k');
@@ -50,7 +53,7 @@
     } catch (e) { return null; }
   }
   function whoosh() {
-    if (!S.snd || !S.entered) return; var a = audio(); if (!a) return;
+    if (!S.snd || !S.entered || S.quiet) return; var a = audio(); if (!a) return;
     try {
       var t = a.currentTime, len = Math.floor(a.sampleRate * 0.5), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0), i;
       for (i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -68,7 +71,7 @@
     } catch (e) {}
   }
   function tick(soft) {
-    if (!S.snd || !S.entered) return; var a = audio(); if (!a) return;
+    if (!S.snd || !S.entered || S.quiet) return; var a = audio(); if (!a) return;
     try {
       var t = a.currentTime, o = a.createOscillator(), g = a.createGain(), v = soft ? 0.22 : 0.5; o.type = 'sine';
       o.frequency.setValueAtTime(soft ? 80 : 105, t); o.frequency.exponentialRampToValueAtTime(soft ? 45 : 52, t + 0.09);
@@ -81,19 +84,27 @@
   var MUSIC_VOL = 0.55, DUCK_VOL = 0.1, ducked = false;
   function playTrack(k) {
     S.track = k; npTitle.textContent = S.snd ? D.edits[k].title : 'Music off';
-    if (!S.snd || !S.entered) return;
+    if (!S.snd || !S.entered) { dockSync(); return; }
     try {
       music.src = '/media/edits/' + D.edits[k].file + '.mp3'; music.volume = ducked ? DUCK_VOL : MUSIC_VOL;
       var p = music.play(); if (p && p.catch) p.catch(function () {});
     } catch (e) {}
+    try {
+      if ('mediaSession' in navigator && window.MediaMetadata) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: D.edits[k].title, artist: 'Duaneinsane', album: 'Edits', artwork: [{ src: '/media/edits/' + D.edits[k].file + '.jpg', sizes: '600x600', type: 'image/jpeg' }] });
+        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+      }
+    } catch (e) {}
+    dockSync();
   }
   function nextTrack() { var k = S.track; while (k === S.track && D.edits.length > 1) k = Math.floor(Math.random() * D.edits.length); playTrack(k); }
   function duck(on) { ducked = on; try { music.volume = on ? DUCK_VOL : MUSIC_VOL; } catch (e) {} }
   function setSound(on) {
     S.snd = on; try { localStorage.setItem('duane-sound', on ? 'on' : 'off'); } catch (e) {}
     soundBtn.textContent = on ? 'Sound on' : 'Sound off'; np.classList.toggle('off', !on);
-    var v = fm.querySelector('video'); if (v) v.muted = !on;
+    document.querySelectorAll('video').forEach(function (v) { v.muted = !on; });
     if (on) { audio(); playTrack(S.track); } else { try { music.pause(); } catch (e) {} npTitle.textContent = 'Music off'; }
+    dockSync();
   }
   music.addEventListener('ended', nextTrack);
 
@@ -138,6 +149,89 @@
   }
   function cta(text, fn) { var b = el('button', 'cta', text); b.type = 'button'; b.addEventListener('click', function () { tick(false); fn(); }); return b; }
 
+  var swallow = 0, cyc = null;
+  function stopCycle() { if (cyc) { clearInterval(cyc); cyc = null; } }
+  // Phones have no hover: hold and slide down the menu to preview, let go to open. A plain tap opens straight away.
+  function slideMenu(list) {
+    var slid = false, sy = 0;
+    function at(t) {
+      var e = document.elementFromPoint(t.clientX, t.clientY); e = e && e.closest ? e.closest('.item') : null;
+      for (var i = 0; e && i < items.length; i++) if (items[i].node === e) return i;
+      return -1;
+    }
+    list.addEventListener('touchstart', function (ev) { stopCycle(); slid = false; sy = ev.touches[0].clientY; }, { passive: true });
+    list.addEventListener('touchmove', function (ev) {
+      var t = ev.touches[0]; if (!slid && Math.abs(t.clientY - sy) < 14) return;
+      slid = true; ev.preventDefault(); var i = at(t); if (i >= 0) activate(i);
+    }, { passive: false });
+    list.addEventListener('touchend', function () {
+      if (!slid) return; swallow = Date.now() + 500;
+      var i = S.active; if (i >= 0 && items[i].onPick) { tick(false); items[i].onPick(); }
+    });
+  }
+  // While nobody touches the home menu on a phone, the photos take turns
+  function startCycle() {
+    stopCycle(); if (reduce) return; var ci = -1;
+    cyc = setInterval(function () {
+      if (S.view !== 'home' || !isM()) { stopCycle(); return; }
+      ci = (ci + 1) % 5; S.quiet = true; activate(ci); S.quiet = false;
+    }, 3600);
+  }
+
+  /* ---------- phone dock: mini player on home, Back and Book me everywhere else ---------- */
+  var BOOK_LABEL = { live: 'Book this set', dates: 'Book a date' };
+  var ICO = { play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z', next: 'M4 4l11 8-11 8zM17 4h3v16h-3z' };
+  function svg(d, stroke) { return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" ' + (stroke ? 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"') + '><path d="' + d + '"/></svg>'; }
+  function dockRender() {
+    dock.innerHTML = ''; dock.className = 'dock';
+    if (!isM() || S.view === 'book') { dock.classList.add('d-none'); return; }
+    if (S.view === 'home') {
+      dock.classList.add('d-home');
+      var c = img('', ''); c.className = 'pl-cover'; c.id = 'plCover'; dock.appendChild(c);
+      var tx = el('div', 'pl-text'); tx.appendChild(el('span', 'np-label', 'Now playing')); var tt = el('span', 'pl-title'); tt.id = 'plTitle'; tx.appendChild(tt); dock.appendChild(tx);
+      var pb = el('button', 'pl-btn'); pb.type = 'button'; pb.id = 'plPlay'; pb.addEventListener('click', function () { setSound(!S.snd); }); dock.appendChild(pb);
+      var nb = el('button', 'pl-btn'); nb.type = 'button'; nb.setAttribute('aria-label', 'Next track'); nb.innerHTML = svg(ICO.next);
+      nb.addEventListener('click', function () { if (!S.snd) setSound(true); nextTrack(); }); dock.appendChild(nb);
+      dockSync(); return;
+    }
+    var back = el('button', 'back'); back.type = 'button'; back.innerHTML = svg('M15 5l-7 7 7 7', true) + '<span>Back</span>';
+    back.addEventListener('click', function () { tick(true); nav(S.view === 'kit' ? 'story' : 'home'); }); dock.appendChild(back);
+    var bk = cta(BOOK_LABEL[S.view] || 'Book me', function () { nav('book'); }); dock.appendChild(bk);
+  }
+  function dockSync() {
+    var t = document.getElementById('plTitle'); if (!t) return;
+    var e = D.edits[S.track], pb = document.getElementById('plPlay');
+    t.textContent = S.snd ? e.title : 'Music off';
+    document.getElementById('plCover').src = '/media/edits/' + e.file + '.jpg';
+    pb.innerHTML = svg(S.snd ? ICO.pause : ICO.play); pb.setAttribute('aria-label', S.snd ? 'Pause music' : 'Play music');
+  }
+
+  /* ---------- phone Live: full screen reels, swipe up for the next ---------- */
+  function feed(col) {
+    var f = el('div', 'feed'), n = D.reels.length;
+    D.reels.forEach(function (r, k) {
+      var s = el('section', 'reel'), v = document.createElement('video');
+      v.loop = true; v.muted = !S.snd; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'none'; v.setAttribute('data-src', '/media/reels/' + r.file + '.mp4');
+      v.setAttribute('aria-label', r.title + ' live clip'); s.appendChild(v);
+      var cap = el('div', 'cap');
+      cap.appendChild(el('span', 'small amber', 'DJ / Live blends / ' + (k + 1) + ' of ' + n));
+      cap.appendChild(el('h2', '', r.title));
+      cap.appendChild(el('span', 'small grey', k < n - 1 ? 'Swipe up for the next blend' : 'That is the set. Book him below.'));
+      s.appendChild(cap); f.appendChild(s);
+    });
+    col.appendChild(f);
+    function go(s, on) {
+      var v = s.querySelector('video');
+      if (!on) { try { v.pause(); } catch (e) {} return; }
+      if (!v.getAttribute('src')) v.src = v.getAttribute('data-src');
+      v.muted = !S.snd; duck(true);
+      var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; var q = v.play(); if (q && q.catch) q.catch(function () {}); });
+    }
+    if (!('IntersectionObserver' in window)) { go(f.firstChild, true); return; }
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { go(e.target, e.isIntersecting && e.intersectionRatio > 0.6); }); }, { root: f, threshold: [0, 0.6, 1] });
+    f.querySelectorAll('.reel').forEach(function (s) { io.observe(s); });
+  }
+
   function activate(i) {
     if (S.active === i) return;
     S.active = i;
@@ -155,7 +249,7 @@
     b.addEventListener('focus', function () { activate(idx); });
     b.addEventListener('click', function (ev) {
       if (def.href) ev.preventDefault();
-      if (coarse && S.active !== idx && def.onActive && def.onPick) { activate(idx); return; }
+      if (Date.now() < swallow) return;
       activate(idx);
       if (def.onPick) { tick(false); def.onPick(); }
     });
@@ -174,7 +268,7 @@
   function render() {
     document.title = TITLES[S.view] || TITLES.home;
     items = []; S.active = -1; ui.innerHTML = ''; foot.innerHTML = ''; sheet.hidden = true; sheet.innerHTML = '';
-    frameHide();
+    stopCycle(); frameHide(); duck(false); stage.setAttribute('data-v', S.view); dockRender();
     var col = el('div', 'col'); ui.className = 'ui';
     var V = VIEWS[S.view] || VIEWS.home; V(col);
     ui.appendChild(col);
@@ -197,11 +291,13 @@
         var n = addItem(list, d); n.style.animationDelay = (S.firstMenu ? 380 + k * 75 : k * 40) + 'ms';
       });
       if (S.firstMenu && S.entered) { for (var k = 0; k < 6; k++) setTimeout(function () { tick(true); }, 380 + k * 75); S.firstMenu = false; }
+      slideMenu(list); if (isM() && S.entered) startCycle();
       list.addEventListener('mouseleave', function () { if (coarse) return; S.active = -1; items.forEach(function (it) { it.node.classList.remove('on'); }); frameHide(); show('home'); });
       col.appendChild(list);
     },
 
     live: function (col) {
+      if (isM()) { ui.classList.add('s-feed'); show('live'); feed(col); return; }
       ui.classList.add('s-live'); show('live');
       col.appendChild(topBar('DJ / Live blends'));
       var list = el('nav', 'list'); list.setAttribute('aria-label', 'Live blends');
@@ -228,19 +324,28 @@
       col.appendChild(list);
       col.appendChild(el('div', 'head small amber', 'Music Curator / Full sets on YouTube'));
       var sl = el('div', 'setlinks'); D.sets.forEach(function (s) { sl.appendChild(link(s.title + ' / ' + s.tags, s.url, 'set')); }); col.appendChild(sl);
-      foot.appendChild(link('Full track on SoundCloud', D.soundcloud));
-      foot.appendChild(link('Free download', D.soundcloud));
-      foot.appendChild(link('Sound Engineer / Studio work on Spotify', D.spotify));
+      var host = foot; if (isM()) { host = el('div', 'links'); col.appendChild(host); }
+      host.appendChild(link('Full track on SoundCloud', D.soundcloud));
+      host.appendChild(link('Free download', D.soundcloud));
+      host.appendChild(link('Sound Engineer / Studio work on Spotify', D.spotify));
       if (!coarse && S.entered) activate(S.track);
     },
 
     dates: function (col) {
       ui.classList.add('s-rows'); show('dates');
       col.appendChild(topBar('Dates / Where he plays'));
-      rowsList(col, [
-        { head: 'Coming up', rows: D.upcoming.map(function (u) { return { label: u.when, sub: u.where, onActive: frameHide }; }) },
-        { head: 'Played', rows: D.played.map(posterRow) }
-      ]);
+      var coming = { head: 'Coming up', rows: D.upcoming.map(function (u) { return { label: u.when, sub: u.where, onActive: frameHide }; }) };
+      if (isM()) {
+        rowsList(col, [coming]);
+        col.appendChild(el('div', 'head small amber', 'Played / Swipe'));
+        var strip = el('div', 'strip');
+        D.played.forEach(function (r) {
+          if (!r.poster) return; var fg = el('figure', 'card'), pi = img('/media/posters/poster-' + r.poster + '.jpg', r.title + ' poster'); pi.loading = 'lazy';
+          fg.appendChild(pi); var fc = el('figcaption'); fc.appendChild(el('b', '', r.title)); fc.appendChild(el('span', 'small grey', r.sub || '')); fg.appendChild(fc); strip.appendChild(fg);
+        });
+        col.appendChild(strip); return;
+      }
+      rowsList(col, [coming, { head: 'Played', rows: D.played.map(posterRow) }]);
       col.appendChild(cta('Book an open date', function () { nav('book'); }));
     },
 
@@ -253,11 +358,16 @@
     story: function (col) {
       ui.classList.add('s-rows'); show('story');
       col.appendChild(topBar('Story / Who he is'));
+      if (isM()) {
+        var stt = el('div', 'stats');
+        D.reach.split(' / ').forEach(function (p) { var m = p.match(/^(\S+)\s+(.*)$/), d = el('div', 'stat'); d.appendChild(el('b', '', m ? m[1] : p)); d.appendChild(el('span', 'small grey', m ? m[2] : '')); stt.appendChild(d); });
+        col.appendChild(stt);
+      }
       rowsList(col, [
         { head: 'Timeline', rows: D.timeline.map(function (t) { return { label: t.title, sub: t.sub, onActive: function () { frameShow('press', 'press-' + t.title, img('/media/press/press-' + t.press + '.jpg', 'Duaneinsane portrait')); } }; }) },
         { head: 'Daily Insanity', rows: [{ label: 'The vlog', sub: 'Episodes 01 to 08', onActive: function () { frameShow('press', 'press-vlog', img('/media/press/press-9767.jpg', 'Duaneinsane portrait')); } }] }
       ]);
-      col.appendChild(el('div', 'note small grey', D.reach));
+      if (!isM()) col.appendChild(el('div', 'note small grey', D.reach));
       col.appendChild(cta('Open the press kit', function () { nav('kit'); }));
       if (!coarse && S.entered) activate(0);
     },
@@ -265,6 +375,14 @@
     kit: function (col) {
       ui.classList.add('s-rows'); show('story');
       col.appendChild(topBar('Story / Press kit 2026', 'story'));
+      if (isM()) {
+        ui.classList.add('s-kit'); var sw = el('div', 'swipe'), total = D.kitPages.length;
+        D.kitPages.forEach(function (p, k) {
+          var n = (k < 9 ? '0' : '') + (k + 1), fg = el('figure', 'page'), ki = img('/media/kit/kit-' + n + '.jpg', 'Press kit page ' + (k + 1) + ': ' + p); if (k > 1) ki.loading = 'lazy';
+          fg.appendChild(ki); fg.appendChild(el('figcaption', 'small grey', n + ' / ' + total + '   ' + p)); sw.appendChild(fg);
+        });
+        col.appendChild(sw); col.appendChild(el('div', 'small grey swipe-hint', 'Swipe for the next page')); return;
+      }
       rowsList(col, [{ rows: D.kitPages.map(function (p, k) {
         var n = (k < 9 ? '0' : '') + (k + 1);
         return { label: p, sub: n + ' / ' + D.kitPages.length, onActive: function () { frameShow('kit', 'kit-' + n, img('/media/kit/kit-' + n + '.jpg', 'Press kit page ' + (k + 1) + ': ' + p)); } };
@@ -319,7 +437,9 @@
         inp.addEventListener('input', function () { S.b[d[0]] = inp.value; sheetRender(); }); l.appendChild(inp); ff.appendChild(l);
       });
       if (S.err) ff.appendChild(el('span', 'err', S.err));
-      var sb = cta(S.sending ? 'Sending' : 'Send offer', send); sb.style.margin = '0'; sb.style.alignSelf = 'flex-start'; sb.disabled = S.sending; ff.appendChild(sb); col.appendChild(ff);
+      var sb = cta(S.sending ? 'Sending' : 'Send offer', send); sb.style.margin = '0'; sb.style.alignSelf = 'flex-start'; sb.disabled = S.sending; ff.appendChild(sb);
+      if (isM()) ff.appendChild(link('Rather talk? Message him on WhatsApp', D.contact.whatsapp));
+      col.appendChild(ff);
     } else {
       var dn = el('div', 'done');
       dn.appendChild(el('p', '', "Your offer is with Duane's team. They will reply to the contact you gave."));
