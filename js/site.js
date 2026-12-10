@@ -100,13 +100,15 @@
   /* ---------- photo and frame layers ---------- */
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function slashGo() { if (!reduce) restart(slash, 'go'); }
+  // Each page's photo arrives its own way
+  var ANIM = { home: 'wipe', live: 'wipe', mixes: 'wipe-r', dates: 'streak', with: 'split', story: 'expose' };
   function show(k) {
     if (k === S.photo) return;
     document.querySelectorAll('.ph').forEach(function (im) {
       var key = im.getAttribute('data-k');
-      im.classList.remove('prev', 'on', 'wipe');
+      im.classList.remove('prev', 'on', 'wipe', 'wipe-r', 'streak', 'split', 'expose');
       if (key === S.photo) im.classList.add('prev');
-      if (key === k) { if (!im.getAttribute('src')) im.src = photoSrc(k); im.classList.add('on'); restart(im, 'wipe'); }
+      if (key === k) { if (!im.getAttribute('src')) im.src = photoSrc(k); im.classList.add('on'); restart(im, ANIM[k] || 'wipe'); }
     });
     S.photo = k; slashGo(); whoosh();
   }
@@ -185,9 +187,9 @@
       var defs = [
         { label: 'Live', v: 'live', onActive: function () { frameHide(); show('live'); } },
         { label: 'Mixes & Edits', v: 'mixes', onActive: function () { frameHide(); show('mixes'); } },
-        { label: 'Dates', v: 'dates', onActive: function () { frameHide(); show('home'); } },
-        { label: 'Worked With', v: 'with', onActive: function () { frameHide(); show('home'); } },
-        { label: 'Story', v: 'story', onActive: function () { frameHide(); show('home'); } },
+        { label: 'Dates', v: 'dates', onActive: function () { frameHide(); show('dates'); } },
+        { label: 'Worked With', v: 'with', onActive: function () { frameHide(); show('with'); } },
+        { label: 'Story', v: 'story', onActive: function () { frameHide(); show('story'); } },
         { label: 'Book me', v: 'book', onActive: function () { frameShow('book', 'book', img('/media/photos/book.jpg', 'Duaneinsane, studio portrait')); } }
       ];
       defs.forEach(function (d, k) {
@@ -233,7 +235,7 @@
     },
 
     dates: function (col) {
-      ui.classList.add('s-rows'); show('live');
+      ui.classList.add('s-rows'); show('dates');
       col.appendChild(topBar('Dates / Where he plays'));
       rowsList(col, [
         { head: 'Coming up', rows: D.upcoming.map(function (u) { return { label: u.when, sub: u.where, onActive: frameHide }; }) },
@@ -243,13 +245,13 @@
     },
 
     with: function (col) {
-      ui.classList.add('s-rows'); show('mixes');
+      ui.classList.add('s-rows'); show('with');
       col.appendChild(topBar('Worked with / Brands and artists'));
       rowsList(col, [{ head: 'Brands', rows: D.brands.map(posterRow) }, { head: 'In the studio', rows: D.studio.map(posterRow) }]);
     },
 
     story: function (col) {
-      ui.classList.add('s-rows'); show('home');
+      ui.classList.add('s-rows'); show('story');
       col.appendChild(topBar('Story / Who he is'));
       rowsList(col, [
         { head: 'Timeline', rows: D.timeline.map(function (t) { return { label: t.title, sub: t.sub, onActive: function () { frameShow('press', 'press-' + t.title, img('/media/press/press-' + t.press + '.jpg', 'Duaneinsane portrait')); } }; }) },
@@ -261,7 +263,7 @@
     },
 
     kit: function (col) {
-      ui.classList.add('s-rows'); show('home');
+      ui.classList.add('s-rows'); show('story');
       col.appendChild(topBar('Story / Press kit 2026', 'story'));
       rowsList(col, [{ rows: D.kitPages.map(function (p, k) {
         var n = (k < 9 ? '0' : '') + (k + 1);
