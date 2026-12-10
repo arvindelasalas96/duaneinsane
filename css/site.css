@@ -11,7 +11,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .stage{position:relative;width:1440px;height:810px;flex:none;overflow:hidden;background:#000;transform-origin:50% 50%}
 
 /* photo box */
-.box{position:absolute;top:0;left:112px;width:1216px;height:810px;overflow:hidden;animation:glitch 7.3s linear infinite}
+.box{position:absolute;top:0;left:112px;width:1216px;height:810px;overflow:hidden;perspective:1400px;animation:glitch 7.3s linear infinite}
+.tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 260ms ease-out;will-change:transform}
 .drift{position:absolute;inset:0;animation:drift 24s ease-in-out infinite alternate}
 .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;z-index:0}
 .ph{will-change:transform,opacity;backface-visibility:hidden}
@@ -25,6 +26,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .ph[data-k="story"]{object-position:50% 22%}
 .frame{position:absolute;inset:0;background:#000;z-index:3;opacity:0;pointer-events:none}
 .frame.on{opacity:1}
+.frame{transition:opacity 220ms}
+.frame-media{will-change:transform,opacity;backface-visibility:hidden}
+.frame-media.ghost{pointer-events:none}
 .frame-media{position:absolute;overflow:hidden}
 .frame-media img,.frame-media video{display:block;width:100%;height:100%;object-fit:cover}
 .frame-fade{position:absolute;inset:0;display:none}

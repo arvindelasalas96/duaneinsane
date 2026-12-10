@@ -140,13 +140,38 @@
     orbiting = [A, B];
     B.onfinish = function () { try { A.cancel(); } catch (e) {} if (orbiting && orbiting[1] === B) orbiting = null; };
   }
-  var frameKey = '';
+  var frameKey = '', frameGeo = '', frameIdx = 0, frameAnim = null;
+  // Reels, covers, posters and press kit chapters swing in the same way the booth photos do
   function frameShow(geo, key, node) {
     if (frameKey === key) return;
-    frameKey = key; fm.innerHTML = ''; fm.appendChild(node);
-    frame.className = 'frame on g-' + geo; restart(frame, 'wipe'); slashGo(); whoosh();
+    var can = !reduce && !!fm.animate, wasOn = !!frameKey;
+    var ang = geo === 'kitp' ? 24 : 58, sign = S.active >= frameIdx ? 1 : -1; frameIdx = S.active;
+    var rot = function (deg) { return 'perspective(1400px) rotateY(' + deg + 'deg) translateZ(' + (deg ? -220 : 0) + 'px) scale(' + (deg ? 1.15 : 1) + ')'; };
+    frame.querySelectorAll('.ghost').forEach(function (g) { g.remove(); });
+    if (frameAnim) { try { frameAnim.cancel(); } catch (e) {} frameAnim = null; }
+    // The outgoing still swings away. Video and text panels just leave.
+    var ghost = null;
+    if (can && wasOn && frameGeo === geo && fm.firstChild && !fm.querySelector('video') && !fm.querySelector('.kp')) {
+      ghost = fm.cloneNode(true); ghost.removeAttribute('id'); ghost.classList.add('ghost'); ghost.setAttribute('aria-hidden', 'true');
+    }
+    frameKey = key; frameGeo = geo; fm.innerHTML = ''; fm.appendChild(node);
+    frame.className = 'frame on g-' + geo; whoosh();
+    if (!can) return;
+    var base = isM() ? 'translateX(-50%) ' : '';
+    if (ghost) {
+      frame.insertBefore(ghost, fm);
+      var ga = ghost.animate([
+        { transform: base + rot(0), filter: 'blur(0) brightness(1)', opacity: 1 },
+        { transform: base + rot(-sign * ang), filter: 'blur(8px) brightness(.5)', opacity: 0 }
+      ], { duration: 340, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+      ga.onfinish = function () { ghost.remove(); };
+    }
+    frameAnim = fm.animate([
+      { transform: base + rot(sign * ang), filter: 'blur(8px) brightness(.5)', opacity: 0 },
+      { transform: base + rot(0), filter: 'blur(0) brightness(1)', opacity: 1 }
+    ], { duration: 540, delay: ghost ? 170 : 0, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }
-  function frameHide() { if (!frameKey) return; frameKey = ''; frame.className = 'frame'; fm.innerHTML = ''; duck(false); }
+  function frameHide() { if (!frameKey) return; frameKey = ''; frameGeo = ''; frame.querySelectorAll('.ghost').forEach(function (g) { g.remove(); }); if (frameAnim) { try { frameAnim.cancel(); } catch (e) {} frameAnim = null; } frame.className = 'frame'; fm.innerHTML = ''; duck(false); }
   function img(src, alt) { var i = new Image(); i.src = src; i.alt = alt || ''; return i; }
   function reel(r) {
     var v = document.createElement('video');
@@ -577,6 +602,16 @@
   }
   window.addEventListener('popstate', function () { S.view = ROUTES[location.pathname.replace(/\/+$/, '') || '/'] || 'home'; if (S.view !== 'book') S.flow = null; render(); });
   $('.logo').addEventListener('click', function (e) { e.preventDefault(); tick(true); nav('home'); });
+
+  /* ---------- depth tilt: the booth leans with the mouse, or drifts on its own on a phone ---------- */
+  var tiltEl = $('#tilt');
+  function lean(nx, ny) {
+    if (reduce || !S.entered || S.view === 'kit' || (S.view === 'live' && isM())) { tiltEl.style.transform = ''; return; }
+    var k = S.view === 'book' ? 0.5 : 1;
+    tiltEl.style.transform = 'scale(1.05) rotateY(' + (nx * 4.5 * k).toFixed(2) + 'deg) rotateX(' + (-ny * 3 * k).toFixed(2) + 'deg) translate(' + (-nx * 1.3 * k).toFixed(2) + '%,' + (-ny * 1 * k).toFixed(2) + '%)';
+  }
+  if (!coarse) window.addEventListener('mousemove', function (e) { lean(e.clientX / window.innerWidth * 2 - 1, e.clientY / window.innerHeight * 2 - 1); });
+  else if (!reduce) { tiltEl.style.transitionDuration = '1100ms'; tiltEl.style.transitionTimingFunction = 'ease-in-out'; var tt = 0; setInterval(function () { if (document.hidden) return; tt += 1; lean(Math.sin(tt * 0.9) * 0.8, Math.cos(tt * 0.6) * 0.6); }, 1100); }
 
   /* ---------- keyboard ---------- */
   document.addEventListener('keydown', function (e) {
